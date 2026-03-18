@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Poker Handbook — Hand History Browser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #080808;
+  --surface: #101010;
+  --surface2: #181818;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.14);
+  --text: #f0ede8;
+  --muted: #666;
+  --muted2: #444;
+  --gold: #c8a84b;
+  --gold-bright: #f0c960;
+  --gold-dim: rgba(200,168,75,0.08);
+  --green: #3ddc84;
+  --red: #ff5757;
+  --blue: #4d9fff;
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-body: 'Outfit', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* ── NOISE TEXTURE ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 80px 24px;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* Felt texture background */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 40%, rgba(200,168,75,0.04) 0%, transparent 70%),
+    repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.008) 3px, rgba(255,255,255,0.008) 4px),
+    repeating-linear-gradient(90deg, transparent, transparent 3px, rgba(255,255,255,0.008) 3px, rgba(255,255,255,0.008) 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-content { position: relative; z-index: 1; max-width: 800px; }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeUp 0.6s ease 0.1s forwards;
+}
+
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(72px, 12vw, 140px);
+  line-height: 0.92;
+  letter-spacing: 2px;
+  color: var(--text);
+  margin-bottom: 8px;
+  opacity: 0;
+  animation: fadeUp 0.7s ease 0.2s forwards;
+}
+
+.hero-title span {
+  color: var(--gold-bright);
+  position: relative;
+}
+
+.hero-subtitle {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 52px);
+  letter-spacing: 4px;
+  color: var(--muted);
+  margin-bottom: 32px;
+  opacity: 0;
+  animation: fadeUp 0.7s ease 0.3s forwards;
+}
+
+.hero-desc {
+  font-size: 18px;
+  color: rgba(240,237,232,0.6);
+  line-height: 1.7;
+  max-width: 560px;
+  margin: 0 auto 48px;
+  font-weight: 300;
+  opacity: 0;
+  animation: fadeUp 0.7s ease 0.4s forwards;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: fadeUp 0.7s ease 0.5s forwards;
+}
+
+.btn-primary {
+  background: var(--gold);
+  color: #000;
+  border: none;
+  border-radius: 4px;
+  padding: 16px 36px;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.15s, transform 0.1s;
+  letter-spacing: 0.3px;
+}
+.btn-primary:hover { background: var(--gold-bright); transform: translateY(-2px); }
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 16px 36px;
+  font-size: 15px;
+  font-family: var(--font-body);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.btn-secondary:hover { border-color: var(--gold); background: var(--gold-dim); transform: translateY(-2px); }
+
+/* Floating cards decoration */
+.floating-cards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.float-card {
+  position: absolute;
+  font-size: 72px;
+  opacity: 0.04;
+  animation: floatDrift linear infinite;
+  user-select: none;
+}
+
+.float-card:nth-child(1) { top: 10%; left: 5%; animation-duration: 25s; animation-delay: 0s; }
+.float-card:nth-child(2) { top: 60%; left: 8%; animation-duration: 30s; animation-delay: -8s; }
+.float-card:nth-child(3) { top: 20%; right: 6%; animation-duration: 22s; animation-delay: -5s; }
+.float-card:nth-child(4) { top: 70%; right: 4%; animation-duration: 28s; animation-delay: -12s; }
+.float-card:nth-child(5) { top: 40%; left: 50%; animation-duration: 35s; animation-delay: -3s; }
+
+@keyframes floatDrift {
+  0% { transform: translateY(0) rotate(0deg); }
+  33% { transform: translateY(-30px) rotate(5deg); }
+  66% { transform: translateY(15px) rotate(-3deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+/* ── STATS BAR ── */
+.stats-bar {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 28px 24px;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+}
+
+.stat-item {
+  padding: 0 48px;
+  text-align: center;
+  border-right: 1px solid var(--border);
+  opacity: 0;
+  animation: fadeUp 0.5s ease forwards;
+}
+.stat-item:last-child { border-right: none; }
+.stat-item:nth-child(1) { animation-delay: 0.1s; }
+.stat-item:nth-child(2) { animation-delay: 0.2s; }
+.stat-item:nth-child(3) { animation-delay: 0.3s; }
+.stat-item:nth-child(4) { animation-delay: 0.4s; }
+
+.stat-number {
+  font-family: var(--font-display);
+  font-size: 40px;
+  color: var(--gold-bright);
+  letter-spacing: 1px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-family: var(--font-mono);
+}
+
+/* ── SECTION ── */
+section { padding: 100px 24px; max-width: 1100px; margin: 0 auto; }
+
+.section-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--gold);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-size: clamp(44px, 6vw, 72px);
+  line-height: 1;
+  letter-spacing: 1px;
+  margin-bottom: 20px;
+}
+
+.section-sub {
+  font-size: 17px;
+  color: rgba(240,237,232,0.55);
+  line-height: 1.7;
+  max-width: 520px;
+  font-weight: 300;
+  margin-bottom: 60px;
+}
+
+/* ── FEATURE GRID ── */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.feature-card {
+  background: var(--surface);
+  padding: 36px 32px;
+  transition: background 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.feature-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.feature-card:hover { background: var(--surface2); }
+.feature-card:hover::before { opacity: 1; }
+
+.feature-icon {
+  font-size: 32px;
+  margin-bottom: 20px;
+  display: block;
+}
+
+.feature-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+
+.feature-desc {
+  font-size: 14px;
+  color: rgba(240,237,232,0.5);
+  line-height: 1.7;
+  font-weight: 300;
+}
+
+.feature-tag {
+  display: inline-flex;
+  margin-top: 16px;
+  background: var(--gold-dim);
+  border: 1px solid rgba(200,168,75,0.2);
+  color: var(--gold);
+  font-size: 10px;
+  font-family: var(--font-mono);
+  padding: 3px 9px;
+  border-radius: 3px;
+  letter-spacing: 1px;
+}
+
+/* ── HAND PREVIEW ── */
+.preview-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-top: 60px;
+}
+
+.preview-header {
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.preview-title-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.badge-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.demo-badge {
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  border: 1px solid;
+}
+
+.preview-body { padding: 28px; }
+
+.preview-street {
+  margin-bottom: 24px;
+}
+
+.preview-street-label {
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-family: var(--font-mono);
+  margin-bottom: 12px;
+}
+
+.preview-players {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preview-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface2);
+  font-size: 13px;
+}
+
+.preview-name { font-family: var(--font-mono); color: var(--blue); min-width: 90px; font-weight: 500; }
+.preview-name.hero { color: #FFD700; font-weight: 700; }
+.preview-stack { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.preview-card { background: #1a1a1a; border: 1px solid #333; border-radius: 5px; padding: 2px 8px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+.preview-card.h { color: #ff4d4d; }
+.preview-card.d { color: #4da6ff; }
+.preview-card.c { color: #4dff91; }
+.preview-card.s { color: #f0ede8; }
+.preview-action { padding: 2px 8px; border-radius: 3px; font-size: 11px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.5px; }
+.pa-fold { background: rgba(100,100,100,0.2); color: #666; }
+.pa-raise { background: rgba(200,168,75,0.15); color: var(--gold); }
+.pa-allin { background: rgba(255,87,87,0.2); color: #ff5757; font-weight: 700; }
+.pa-call { background: rgba(77,159,255,0.15); color: #4d9fff; }
+.preview-amount { font-family: var(--font-mono); color: var(--text); font-size: 13px; }
+.preview-bbamt { font-family: var(--font-mono); color: var(--muted); font-size: 11px; }
+
+.equity-strip {
+  background: #0d0d0d;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-top: 12px;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.eq-item { display: flex; flex-direction: column; gap: 3px; }
+.eq-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; font-family: var(--font-mono); }
+.eq-val { font-family: var(--font-mono); font-size: 15px; font-weight: 600; }
+.eq-bar-wrap { flex: 1; min-width: 100px; height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
+.eq-bar { height: 100%; border-radius: 3px; }
+
+/* ── HOW IT WORKS ── */
+.steps { display: flex; flex-direction: column; gap: 0; position: relative; }
+.steps::before {
+  content: '';
+  position: absolute;
+  left: 27px;
+  top: 48px;
+  bottom: 48px;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--gold), transparent);
+}
+
+.step {
+  display: flex;
+  gap: 28px;
+  padding: 32px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: flex-start;
+}
+.step:last-child { border-bottom: none; }
+
+.step-num {
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(200,168,75,0.3);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: var(--gold);
+  flex-shrink: 0;
+  background: var(--bg);
+  position: relative;
+  z-index: 1;
+}
+
+.step-content h3 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.step-content p { font-size: 15px; color: rgba(240,237,232,0.5); line-height: 1.7; font-weight: 300; }
+
+/* ── BADGES SHOWCASE ── */
+.badges-showcase {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 32px;
+}
+
+.showcase-badge {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  border: 1px solid;
+  animation: pulse 3s ease infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+/* ── PRICING ── */
+.pricing-card {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  padding: 48px;
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.pricing-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+.pricing-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--gold);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.pricing-price {
+  font-family: var(--font-display);
+  font-size: 80px;
+  color: var(--gold-bright);
+  letter-spacing: 2px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.pricing-sub {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 32px;
+  font-family: var(--font-mono);
+}
+
+.pricing-features {
+  list-style: none;
+  text-align: left;
+  margin-bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pricing-features li {
+  font-size: 15px;
+  color: rgba(240,237,232,0.7);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 300;
+}
+
+.pricing-features li::before {
+  content: '✓';
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.footer-logo {
+  font-family: var(--font-display);
+  font-size: 32px;
+  color: var(--gold);
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+
+.footer-sub {
+  font-size: 13px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+/* ── DIVIDER ── */
+.divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border2), transparent);
+  margin: 0;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.reveal.visible { opacity: 1; transform: translateY(0); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 768px) {
+  .stats-bar { flex-wrap: wrap; gap: 24px; }
+  .stat-item { border-right: none; padding: 0 24px; }
+  section { padding: 60px 20px; }
+  .pricing-card { padding: 32px 24px; }
+  .steps::before { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero" style="max-width:100%;padding:80px 24px;">
+  <div class="floating-cards">
+    <div class="float-card">🂡</div>
+    <div class="float-card">🂮</div>
+    <div class="float-card">🃁</div>
+    <div class="float-card">🂱</div>
+    <div class="float-card">🃍</div>
+  </div>
+  <div class="hero-content">
+    <div class="eyebrow">By The Mantis · Poker with James</div>    <div class="hero-title" style="font-size:clamp(48px,8vw,100px);">POKER<br><span>HANDBOOK</span></div>
+    <div class="hero-subtitle">Hand History Browser</div>
+    <p class="hero-desc">Stop squinting at raw text files. See every hand like a pro — equity, pot odds, draw outs, and 30+ smart badges. Runs in your browser, no account needed.</p>
+    <div class="hero-actions">
+      <a href="#download" class="btn-primary">⬇ Download Free</a>
+      <a href="https://ko-fi.com/pokerhandbook" target="_blank" class="btn-secondary">☕ Support on Ko-fi</a>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <div class="stat-number">30+</div>
+    <div class="stat-label">Smart Badges</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-number">100%</div>
+    <div class="stat-label">Offline</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-number">0</div>
+    <div class="stat-label">Account Needed</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-number">FREE</div>
+    <div class="stat-label">Always</div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- FEATURES -->
+<section id="features" class="reveal">
+  <div class="section-label">What it does</div>
+  <div class="section-title">BUILT FOR<br>SERIOUS REVIEW</div>
+  <p class="section-sub">Every feature you need to understand where you win, where you lose, and why.</p>
+
+  <div class="features-grid">
+    <div class="feature-card reveal">
+      <span class="feature-icon">📊</span>
+      <div class="feature-title">Equity Calculator</div>
+      <p class="feature-desc">Monte Carlo simulation runs instantly in your browser. See your exact equity vs villain hands on every street — preflop through river.</p>
+      <span class="feature-tag">MONTE CARLO · 600 SIMS</span>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">💰</span>
+      <div class="feature-title">Pot Odds & EV</div>
+      <p class="feature-desc">When you faced a bet, was your call profitable? See pot odds needed, your actual equity, and the EV of every call decision in chips.</p>
+      <span class="feature-tag">CALL · FOLD · MARGINAL</span>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🎯</span>
+      <div class="feature-title">Draw Detection</div>
+      <p class="feature-desc">Flush draws, OESDs, gutshots, and combo draws automatically flagged with out count and percentage to complete.</p>
+      <span class="feature-tag">OUTS · COMPLETION %</span>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🏷</span>
+      <div class="feature-title">Badge System</div>
+      <p class="feature-desc">30+ intelligent badges per hand — PREMIUM, 3-BET, CHECK RAISE, FLOPPED SET, ITM, FINAL TABLE, SHORT STACK and more. Navigate 100s of hands in seconds.</p>
+      <span class="feature-tag">30+ HAND TAGS</span>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🃏</span>
+      <div class="feature-title">All Hole Cards</div>
+      <p class="feature-desc">See every player's hole cards inline with every action. 4-colour deck. Your hand highlighted in gold. Villain cards colour coded by suit.</p>
+      <span class="feature-tag">4-COLOUR DECK</span>
+    </div>
+    <div class="feature-card reveal">
+      <span class="feature-icon">🔒</span>
+      <div class="feature-title">No Account. No Server.</div>
+      <p class="feature-desc">One HTML file. Open it in any browser. Your hand histories never leave your computer. No login, no subscription, no tracking.</p>
+      <span class="feature-tag">100% PRIVATE · OFFLINE</span>
+    </div>
+  </div>
+</section>
+
+<!-- BADGES SHOWCASE -->
+<section class="reveal" style="padding-top:0;">
+  <div class="section-label">Badge system</div>
+  <div class="section-title">EVERY HAND<br>TAGGED INSTANTLY</div>
+  <p class="section-sub">Arrow through 200 hands in minutes. Badges tell you what's worth stopping on before you even read the action.</p>
+
+  <div class="badges-showcase">
+    <span class="showcase-badge" style="background:rgba(255,215,0,0.2);color:#FFD700;border-color:rgba(255,215,0,0.5);animation-delay:0s;">💵 IN THE MONEY</span>
+    <span class="showcase-badge" style="background:rgba(255,215,0,0.15);color:#FFD700;border-color:rgba(255,215,0,0.4);animation-delay:0.3s;">🏆 FINAL TABLE</span>
+    <span class="showcase-badge" style="background:rgba(255,215,0,0.1);color:#FFD700;border-color:rgba(255,215,0,0.3);animation-delay:0.6s;">⭐ PREMIUM</span>
+    <span class="showcase-badge" style="background:rgba(255,100,0,0.15);color:#ff6400;border-color:rgba(255,100,0,0.4);animation-delay:0.9s;">🔥 MONSTER</span>
+    <span class="showcase-badge" style="background:rgba(255,165,0,0.15);color:#ffa500;border-color:rgba(255,165,0,0.35);animation-delay:1.2s;">💥 FLOPPED SET</span>
+    <span class="showcase-badge" style="background:rgba(200,241,53,0.1);color:#c8f135;border-color:rgba(200,241,53,0.3);animation-delay:1.5s;">3-BET</span>
+    <span class="showcase-badge" style="background:rgba(200,241,53,0.15);color:#c8f135;border-color:rgba(200,241,53,0.4);animation-delay:1.8s;">🗜 SQUEEZE</span>
+    <span class="showcase-badge" style="background:rgba(200,241,53,0.12);color:#c8f135;border-color:rgba(200,241,53,0.35);animation-delay:2.1s;">CHECK RAISE</span>
+    <span class="showcase-badge" style="background:rgba(77,255,145,0.1);color:#4dff91;border-color:rgba(77,255,145,0.3);animation-delay:2.4s;">♦ FLUSH DRAW</span>
+    <span class="showcase-badge" style="background:rgba(77,166,255,0.1);color:#4da6ff;border-color:rgba(77,166,255,0.3);animation-delay:2.7s;">↕ OESD DRAW</span>
+    <span class="showcase-badge" style="background:rgba(255,77,77,0.15);color:#ff4d4d;border-color:rgba(255,77,77,0.35);animation-delay:3.0s;">⚡ ALL IN</span>
+    <span class="showcase-badge" style="background:rgba(255,77,77,0.1);color:#ff4d4d;border-color:rgba(255,77,77,0.3);animation-delay:3.3s;">⚠️ SHORT STACK</span>
+    <span class="showcase-badge" style="background:rgba(255,77,77,0.15);color:#ff4d4d;border-color:rgba(255,77,77,0.4);animation-delay:0.15s;">💀 HERO BUSTED</span>
+    <span class="showcase-badge" style="background:rgba(77,255,145,0.08);color:#4dff91;border-color:rgba(77,255,145,0.2);animation-delay:0.45s;">WON NO SHOW</span>
+    <span class="showcase-badge" style="background:rgba(180,100,255,0.1);color:#b464ff;border-color:rgba(180,100,255,0.3);animation-delay:0.75s;">SHOWDOWN</span>
+    <span class="showcase-badge" style="background:rgba(255,165,0,0.1);color:#ffa500;border-color:rgba(255,165,0,0.3);animation-delay:1.05s;">🚀 MASSIVE POT</span>
+    <span class="showcase-badge" style="background:rgba(77,166,255,0.1);color:#4da6ff;border-color:rgba(77,166,255,0.3);animation-delay:1.35s;">BB DEFEND</span>
+    <span class="showcase-badge" style="background:rgba(255,165,0,0.2);color:#ffa500;border-color:rgba(255,165,0,0.4);animation-delay:1.65s;">🫧 FT BUBBLE</span>
+    <span class="showcase-badge" style="background:rgba(255,165,0,0.15);color:#ffa500;border-color:rgba(255,165,0,0.35);animation-delay:1.95s;">💰 PAY JUMP</span>
+    <span class="showcase-badge" style="background:rgba(200,241,53,0.1);color:#c8f135;border-color:rgba(200,241,53,0.25);animation-delay:2.25s;">C-BET</span>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="reveal">
+  <div class="section-label">How it works</div>
+  <div class="section-title">THREE STEPS.<br>THAT'S IT.</div>
+
+  <div class="steps">
+    <div class="step reveal">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>DOWNLOAD THE FILE</h3>
+        <p>One HTML file. No install, no dependencies, no account. Works on Windows, Mac, and Linux. Just a file you double-click.</p>
+      </div>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>LOAD YOUR HAND HISTORY</h3>
+        <p>Export your session from Ozoon, Bodog, or Bovada as a .txt file. Drop it into the browser. Hundreds of hands load instantly.</p>
+      </div>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>ARROW THROUGH YOUR HANDS</h3>
+        <p>Use ← → arrow keys to flip through hands. Badges tell you instantly which hands matter. Stop on the ones worth reviewing. Skip the rest.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="download" class="reveal" style="text-align:center;">
+  <div class="section-label" style="text-align:center;">Get it now</div>
+  <div class="section-title" style="text-align:center;">NAME YOUR<br>PRICE</div>
+
+  <div class="pricing-card">    <div class="pricing-label">Poker Handbook</div>
+    <div class="pricing-price">FREE</div>
+    <div class="pricing-sub">pay what you want on ko-fi</div>
+    <ul class="pricing-features">
+      <li>Full hand history browser</li>
+      <li>Equity calculator (Monte Carlo)</li>
+      <li>Pot odds & EV analysis</li>
+      <li>Draw detection with outs</li>
+      <li>30+ smart hand badges</li>
+      <li>All hole cards visible</li>
+      <li>4-colour deck display</li>
+      <li>Works 100% offline</li>
+      <li>No account, no tracking</li>
+      <li>Ozoon / Bodog / Bovada support</li>
+    </ul>
+    <a href="https://ko-fi.com/pokerhandbook" target="_blank" class="btn-primary" style="width:100%;justify-content:center;font-size:16px;padding:18px;">☕ Get it on Ko-fi</a>
+    <p style="margin-top:16px;font-size:12px;color:var(--muted);font-family:var(--font-mono);">free download · tip if it helps your game</p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<div class="divider"></div>
+<footer>  <div class="footer-logo">POKER HANDBOOK</div>
+  <div class="footer-sub">Built by The Mantis · <a href="https://ko-fi.com/pokerhandbook" style="color:var(--gold);text-decoration:none;">ko-fi.com/pokerhandbook</a> · <a href="https://youtube.com/@pokerwithjames5365" style="color:var(--gold);text-decoration:none;">Poker with James</a></div>
+</footer>
+
+<script>
+// Scroll reveal
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
+}, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
