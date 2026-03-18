@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Mantis — Hand History Browser</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0a0a; --surface: #111111; --surface2: #1a1a1a; --surface3: #222222;
+  --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.15);
+  --text: #f0f0f0; --muted: #666;
+  --accent: #c8f135; --accent-dim: rgba(200,241,53,0.08);
+  --red: #ff4d4d; --green: #4dff91; --blue: #4da6ff;
+  --font: 'Syne', sans-serif; --mono: 'DM Mono', monospace;
+}
+body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+header { border-bottom: 1px solid var(--border); padding: 18px 40px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--bg); z-index: 100; }
+.logo { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+.logo-icon { width: 32px; height: 32px; background: var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #000; font-weight: 800; }
+.hand-counter { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+main { max-width: 1000px; margin: 0 auto; padding: 40px; }
+.upload-zone { border: 1px dashed var(--border2); border-radius: 20px; padding: 80px 40px; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.upload-zone:hover { border-color: var(--accent); background: var(--accent-dim); }
+.upload-zone input { display: none; }
+.upload-icon { font-size: 48px; margin-bottom: 16px; }
+.upload-title { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+.upload-sub { font-size: 14px; color: var(--muted); }
+.nav-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 12px; }
+.nav-btns { display: flex; gap: 10px; }
+.btn { background: var(--accent); color: #000; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13px; font-weight: 700; font-family: var(--font); cursor: pointer; transition: opacity 0.15s, transform 0.1s; }
+.btn:hover { opacity: 0.85; } .btn:active { transform: scale(0.97); } .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+.btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border2); border-radius: 8px; padding: 10px 20px; font-size: 13px; font-family: var(--font); cursor: pointer; transition: background 0.15s; }
+.btn-ghost:hover { background: var(--surface2); } .btn-ghost:disabled { opacity: 0.3; cursor: not-allowed; }
+.hand-progress { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.hand-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.hand-header { padding: 20px 28px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.hand-title { font-size: 16px; font-weight: 700; }
+.hand-meta { font-size: 12px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+.hand-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 560px; }
+.badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-family: var(--mono); font-weight: 500; }
+.badge-green { background: rgba(77,255,145,0.1); color: var(--green); }
+.badge-red { background: rgba(255,77,77,0.1); color: var(--red); }
+.badge-muted { background: var(--surface2); color: var(--muted); }
+.streets { padding: 24px 28px; }
+.street { margin-bottom: 24px; }
+.street:last-child { margin-bottom: 0; }
+.street-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.street-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-family: var(--mono); font-weight: 500; }
+.board-cards { display: flex; gap: 6px; flex-wrap: wrap; }
+.card-chip { background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 4px 10px; font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.card-chip.h { color: #ff4d4d; } .card-chip.d { color: #4da6ff; } .card-chip.c { color: #4dff91; } .card-chip.s { color: var(--text); }
+.hole-card-big { background: var(--surface3); border: 1px solid rgba(200,241,53,0.4); border-radius: 10px; padding: 10px 18px; font-family: var(--mono); font-size: 24px; font-weight: 700; letter-spacing: 1px; }
+.hole-card-big.h { color: #ff4d4d; } .hole-card-big.d { color: #4da6ff; } .hole-card-big.c { color: #4dff91; } .hole-card-big.s { color: var(--text); }
+.actions-list { display: flex; flex-direction: column; gap: 4px; }
+.action-line { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; font-size: 13px; transition: background 0.1s; flex-wrap: wrap; }
+.action-line:hover { background: var(--surface2); }
+.action-player { font-weight: 600; font-size: 13px; min-width: 100px; color: var(--blue); font-family: var(--mono); }
+.action-player.hero { color: #FFD700; font-weight: 700; font-size: 14.5px; }
+.action-type { font-family: var(--mono); font-size: 12px; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+.action-fold { background: rgba(102,102,102,0.2); color: var(--muted); }
+.action-check { background: rgba(77,166,255,0.1); color: var(--blue); }
+.action-call { background: rgba(77,166,255,0.15); color: var(--blue); }
+.action-bet { background: rgba(200,241,53,0.1); color: var(--accent); }
+.action-raise { background: rgba(200,241,53,0.15); color: var(--accent); }
+.action-allin { background: rgba(255,77,77,0.2); color: var(--red); font-weight: 700; }
+.action-amount { color: var(--text); font-family: var(--mono); font-size: 13px; }
+.action-bb { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+/* EQUITY PANEL */
+.equity-panel { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin: 8px 0 4px; }
+.equity-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.equity-row:last-child { margin-bottom: 0; }
+.equity-label { font-size: 11px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; min-width: 80px; }
+.equity-bar-wrap { flex: 1; min-width: 120px; height: 8px; background: var(--surface3); border-radius: 4px; overflow: hidden; }
+.equity-bar { height: 100%; border-radius: 4px; transition: width 0.3s; }
+.equity-val { font-family: var(--mono); font-size: 13px; font-weight: 600; min-width: 44px; text-align: right; }
+.equity-val.good { color: var(--green); }
+.equity-val.ok { color: #ffa500; }
+.equity-val.bad { color: var(--red); }
+/* POT ODDS PANEL */
+.odds-panel { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin: 8px 0; display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+.odds-item { display: flex; flex-direction: column; gap: 2px; }
+.odds-label { font-size: 10px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+.odds-value { font-size: 14px; font-weight: 600; font-family: var(--mono); }
+.odds-verdict { font-size: 12px; font-family: var(--mono); padding: 4px 10px; border-radius: 6px; font-weight: 600; }
+.verdict-call { background: rgba(77,255,145,0.15); color: var(--green); }
+.verdict-fold { background: rgba(255,77,77,0.15); color: var(--red); }
+.verdict-close { background: rgba(255,165,0,0.15); color: #ffa500; }
+/* DRAW PANEL */
+.draw-panel { background: var(--surface2); border: 1px solid rgba(77,166,255,0.2); border-radius: 12px; padding: 12px 18px; margin: 8px 0; display: flex; gap: 16px; flex-wrap: wrap; }
+.draw-item { font-family: var(--mono); font-size: 12px; color: var(--blue); }
+.draw-item span { color: var(--accent); font-weight: 600; }
+/* HAND SUMMARY */
+.hand-summary { background: var(--surface2); border-top: 1px solid var(--border); padding: 16px 28px; display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
+.summary-item { display: flex; flex-direction: column; gap: 2px; }
+.summary-label { font-size: 11px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+.summary-value { font-size: 15px; font-weight: 600; font-family: var(--mono); }
+.summary-value.green { color: var(--green); }
+/* DONATE BANNER */
+.donate-banner { background: linear-gradient(135deg, rgba(200,241,53,0.06), rgba(77,166,255,0.06)); border: 1px solid rgba(200,241,53,0.2); border-radius: 12px; padding: 14px 20px; margin: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.donate-text { font-size: 13px; color: var(--muted); font-family: var(--mono); }
+.donate-text strong { color: var(--accent); }
+.donate-btn { background: var(--accent); color: #000; border: none; border-radius: 8px; padding: 8px 18px; font-size: 12px; font-weight: 700; font-family: var(--font); cursor: pointer; white-space: nowrap; }
+/* RAW */
+.raw-toggle { border-top: 1px solid var(--border); padding: 12px 28px; }
+.raw-btn { background: none; border: none; color: var(--muted); font-size: 12px; font-family: var(--mono); cursor: pointer; transition: color 0.15s; }
+.raw-btn:hover { color: var(--text); }
+.raw-text { margin-top: 12px; background: var(--surface2); border-radius: 10px; padding: 16px; font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: pre-wrap; line-height: 1.7; display: none; max-height: 300px; overflow-y: auto; }
+.raw-text.visible { display: block; }
+@media (max-width: 700px) { main { padding: 20px; } header { padding: 16px 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="logo-icon">M</div>Hand History Browser</div>
+  <div class="hand-counter" id="handCounter"></div>
+</header>
+<main>
+  <div id="uploadSection">
+    <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+      <div class="upload-icon">🃏</div>
+      <div class="upload-title">Drop your hand history file</div>
+      <div class="upload-sub">Ozoon / Bodog / Bovada .txt format</div>
+      <input type="file" id="fileInput" accept=".txt" onchange="loadFile(event)" />
+    </div>
+  </div>
+  <div id="browserSection" style="display:none;">
+    <div class="nav-bar">
+      <div class="nav-btns">
+        <button class="btn-ghost" id="prevBtn" onclick="prevHand()" disabled>← prev</button>
+        <button class="btn" id="nextBtn" onclick="nextHand()">next →</button>
+      </div>
+      <div class="hand-progress" id="handProgress"></div>
+      <button class="btn-ghost" onclick="resetFile()" style="font-size:12px;padding:8px 14px;">load new file</button>
+    </div>
+    <div id="handDisplay"></div>
+  </div>
+</main>
+<script>
+// ─── CARD ENGINE ────────────────────────────────────────────────────────────────
+const RANKS = ['2','3','4','5','6','7','8','9','T','J','Q','K','A'];
+const SUITS = ['h','d','c','s'];
+const DECK = [];
+for (const r of RANKS) for (const s of SUITS) DECK.push(r+s);
+
+function cardIdx(card) {
+  const r = RANKS.indexOf(card.slice(0,-1));
+  const s = SUITS.indexOf(card.slice(-1).toLowerCase());
+  return r * 4 + s;
+}
+
+function rankVal(card) { return RANKS.indexOf(card.slice(0,-1)); }
+function suitOf(card) { return card.slice(-1).toLowerCase(); }
+
+function evaluateHand(cards) {
+  // Returns a score — higher is better. Uses 5-card best hand from 5-7 cards
+  if (cards.length < 5) return 0;
+  const combos = getCombos(cards, 5);
+  return Math.max(...combos.map(eval5));
+}
+
+function getCombos(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length === k) return [arr];
+  const [first, ...rest] = arr;
+  return [...getCombos(rest, k-1).map(c => [first,...c]), ...getCombos(rest, k)];
+}
+
+function eval5(cards) {
+  const rv = cards.map(rankVal).sort((a,b) => b-a);
+  const sv = cards.map(suitOf);
+  const isFlush = sv.every(s => s === sv[0]);
+  const rankCounts = {};
+  rv.forEach(r => rankCounts[r] = (rankCounts[r]||0)+1);
+  const counts = Object.values(rankCounts).sort((a,b) => b-a);
+  const uniqueRanks = Object.keys(rankCounts).map(Number).sort((a,b) => b-a);
+  // Straight detection
+  let isStraight = false;
+  if (uniqueRanks.length === 5) {
+    isStraight = uniqueRanks[0] - uniqueRanks[4] === 4;
+    // Wheel: A-2-3-4-5
+    if (!isStraight && uniqueRanks.join(',') === '12,3,2,1,0') isStraight = true;
+  }
+  const base = rv[0]*100 + rv[1]*10 + rv[2];
+  if (isFlush && isStraight) return 8000000 + base;
+  if (counts[0] === 4) return 7000000 + base;
+  if (counts[0] === 3 && counts[1] === 2) return 6000000 + base;
+  if (isFlush) return 5000000 + base;
+  if (isStraight) return 4000000 + base;
+  if (counts[0] === 3) return 3000000 + base;
+  if (counts[0] === 2 && counts[1] === 2) return 2000000 + base;
+  if (counts[0] === 2) return 1000000 + base;
+  return base;
+}
+
+function handRankName(score) {
+  if (score >= 8000000) return 'Straight Flush';
+  if (score >= 7000000) return 'Quads';
+  if (score >= 6000000) return 'Full House';
+  if (score >= 5000000) return 'Flush';
+  if (score >= 4000000) return 'Straight';
+  if (score >= 3000000) return 'Trips';
+  if (score >= 2000000) return 'Two Pair';
+  if (score >= 1000000) return 'One Pair';
+  return 'High Card';
+}
+
+// Monte Carlo equity — fast simulation
+function calcEquity(heroCards, villainCards, boardCards, iterations) {
+  iterations = iterations || 800;
+  const used = new Set([...heroCards, ...villainCards.flat(), ...boardCards].map(c => c.toLowerCase()));
+  const available = DECK.filter(c => !used.has(c.toLowerCase()));
+
+  let heroWins = 0, ties = 0;
+  const boardNeeded = 5 - boardCards.length;
+
+  for (let i = 0; i < iterations; i++) {
+    // Shuffle available
+    const deck = [...available];
+    for (let j = deck.length-1; j > 0; j--) {
+      const k = Math.floor(Math.random()*(j+1));
+      [deck[j],deck[k]] = [deck[k],deck[j]];
+    }
+    const runout = deck.slice(0, boardNeeded);
+    const board = [...boardCards, ...runout];
+    const heroScore = evaluateHand([...heroCards, ...board]);
+    let heroWon = true; let tied = false;
+    for (const vc of villainCards) {
+      const vScore = evaluateHand([...vc, ...board]);
+      if (vScore > heroScore) { heroWon = false; break; }
+      if (vScore === heroScore) tied = true;
+    }
+    if (heroWon && !tied) heroWins++;
+    else if (tied) ties++;
+  }
+  return Math.round((heroWins + ties*0.5) / iterations * 100);
+}
+
+// ─── DRAW DETECTION ─────────────────────────────────────────────────────────────
+function detectDraws(heroCards, board) {
+  const draws = [];
+  const allCards = [...heroCards, ...board];
+  const suitCounts = {};
+  allCards.forEach(c => { const s = suitOf(c); suitCounts[s] = (suitCounts[s]||0)+1; });
+
+  // Flush draw
+  for (const [s, cnt] of Object.entries(suitCounts)) {
+    if (cnt === 4) draws.push({ type: 'FLUSH DRAW', outs: 9, pct: board.length === 3 ? 35 : 20 });
+  }
+
+  // Straight draws
+  const rankVals = allCards.map(rankVal);
+  const uniqueRV = [...new Set(rankVals)].sort((a,b) => a-b);
+  for (let i = 0; i < uniqueRV.length-3; i++) {
+    const window4 = uniqueRV.slice(i, i+4);
+    if (window4[3] - window4[0] === 3 && window4.length === 4) {
+      draws.push({ type: 'OESD', outs: 8, pct: board.length === 3 ? 32 : 17 });
+      break;
+    }
+    if (window4[3] - window4[0] === 4 && window4.length === 4) {
+      draws.push({ type: 'GUTSHOT', outs: 4, pct: board.length === 3 ? 17 : 9 });
+      break;
+    }
+  }
+
+  // Combo draw
+  if (draws.some(d => d.type === 'FLUSH DRAW') && draws.some(d => d.type === 'OESD')) {
+    draws.length = 0;
+    draws.push({ type: 'COMBO DRAW', outs: 15, pct: board.length === 3 ? 54 : 33 });
+  }
+
+  return draws;
+}
+
+// ─── PARSE ──────────────────────────────────────────────────────────────────────
+let hands = [], currentIndex = 0;
+
+function loadFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    hands = parseHands(ev.target.result);
+    if (!hands.length) { alert('No hands found.'); return; }
+    currentIndex = 0;
+    document.getElementById('uploadSection').style.display = 'none';
+    document.getElementById('browserSection').style.display = 'block';
+    document.getElementById('handCounter').textContent = hands.length + ' hands loaded';
+    renderHand();
+  };
+  reader.readAsText(file);
+}
+
+function parseHands(text) {
+  return text.split(/(?=Ozoon\.eu Hand #)/).filter(b => b.includes('Ozoon.eu Hand #')).map(parseHand);
+}
+
+function parseHand(raw) {
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const h = { raw, id:'', level:'', bigBlind:50, smallBlind:25, date:'', players:[], hero:'', heroPos:'', holeCards:[], streets:{preflop:[],flop:[],turn:[],river:[]}, board:{flop:[],turn:[],river:[]}, pot:'', winner:'', winAmount:'' };
+
+  const header = lines[0]||'';
+  const idM = header.match(/Hand #(\d+)/); if (idM) h.id = idM[1];
+  const lvM = header.match(/Level\s+(\d+)\s*\((\d+)\/(\d+)\)/i);
+  if (lvM) { h.level=lvM[1]; h.smallBlind=parseInt(lvM[2]); h.bigBlind=parseInt(lvM[3]); }
+  const dtM = header.match(/(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/); if (dtM) h.date=dtM[1];
+
+  h.stacks = {};
+  for (const line of lines) {
+    const sm = line.match(/^Seat\s+\d+:\s+(.+?)\s*\(([\d,]+)\s+in chips\)/);
+    if (sm) {
+      const full=sm[1].trim(), isHero=full.includes('[ME]'), clean=full.replace('[ME]','').trim();
+      const stack=parseInt(sm[2].replace(/,/g,''));
+      h.players.push({name:clean,isHero,stack}); h.stacks[clean]=stack;
+      if (isHero) { h.hero=clean; h.heroPos=clean; }
+    }
+  }
+
+  h.allHoleCards = {};
+  for (const line of lines) {
+    if (!line.includes('Card dealt to a spot')) continue;
+    const ms=[...line.matchAll(/\[([A-Z0-9a-z ]+)\]/g)];
+    if (!ms.length) continue;
+    const cards=ms[ms.length-1][1].trim().split(/\s+/).filter(c=>c.length>=2);
+    const pm=line.match(/^(.+?)\s*:\s*Card dealt to a spot/);
+    if (pm) {
+      const rawP=pm[1].trim(), isHero=rawP.includes('[ME]'), cleanP=rawP.replace('[ME]','').trim();
+      h.allHoleCards[cleanP]=cards; if (isHero) h.holeCards=cards;
+    }
+  }
+
+  for (const line of lines) {
+    const fm=line.match(/^\*\*\* FLOP \*\*\*\s*\[([^\]]+)\]/); if (fm) h.board.flop=fm[1].trim().split(/\s+/).filter(Boolean);
+    const tm=line.match(/^\*\*\* TURN \*\*\*\s*\[[^\]]+\]\s*\[([^\]]+)\]/); if (tm) h.board.turn=tm[1].trim().split(/\s+/).filter(Boolean);
+    const rm=line.match(/^\*\*\* RIVER \*\*\*\s*\[[^\]]+\]\s*\[([^\]]+)\]/); if (rm) h.board.river=rm[1].trim().split(/\s+/).filter(Boolean);
+  }
+
+  let street='preflop';
+  const skip=['Card dealt','Ante chip','Small blind','Big blind','Set dealer','Draw for dealer','Hand Result','Return uncalled','Does not show','Table enter','Table leave','Sit out','Re-join','Showdown','Ranking','Stand'];
+  for (const line of lines) {
+    if (line==='*** HOLE CARDS ***') continue;
+    if (line.startsWith('*** FLOP ***')) { street='flop'; continue; }
+    if (line.startsWith('*** TURN ***')) { street='turn'; continue; }
+    if (line.startsWith('*** RIVER ***')) { street='river'; continue; }
+    if (line.startsWith('*** SUMMARY ***')||line.startsWith('*** SHOW DOWN ***')) break;
+    if (skip.some(s=>line.includes(s))) continue;
+    const am=line.match(/^(.+?)\s*:\s*(Fold(?:s)?(?:\(timeout\))?|Check(?:s)?|Call(?:s)?|Bet(?:s)?|Re-raises|Raise(?:s)?|All-in(?:\(raise(?:-timeout)?\))?(?:\(raise\))?)(.*?)$/i);
+    if (am) {
+      const rawP=am[1].trim(), isHero=rawP.includes('[ME]'), clean=rawP.replace('[ME]','').trim();
+      let action=am[2].toLowerCase();
+      if (action.startsWith('fold')) action='fold';
+      else if (action.startsWith('check')) action='check';
+      else if (action.startsWith('call')) action='call';
+      else if (action.startsWith('bet')) action='bet';
+      else if (action.startsWith('re-raise')||action.startsWith('raise')) action='raise';
+      else if (action.startsWith('all-in')) action='all-in';
+      const rest=am[3];
+      const toM=rest.match(/to\s+([\d,]+)/i);
+      const numM=rest.match(/([\d,]+)/);
+      const amount=toM?parseInt(toM[1].replace(/,/g,'')):numM?parseInt(numM[1].replace(/,/g,'')):0;
+      h.streets[street].push({player:clean,isHero,action,amount});
+    }
+  }
+
+  const wm=raw.match(/Hand Result\s+([\d,]+)/); if (wm) h.winAmount=wm[1].replace(/,/g,'');
+
+  // ITM: hero receives prize cash this hand
+  const itmM=raw.match(/\[ME\]\s*:\s*Prize Cash\s*\[\$([\.\d]+)\]/i);
+  h.itmCash = itmM ? itmM[1] : null;
+  h.isITM = !!itmM;
+  const pm=raw.match(/Total Pot\s*\(([\d,]+)\)/i); if (pm) h.pot=pm[1].replace(/,/g,'');
+  const swm=raw.match(/Seat\+\d+:\s+(.+?)\s+([\d,]+)\s+\[/); if (swm) h.winner=swm[1].replace('[ME]','').trim();
+  h.busted=/\[ME\]\s*:\s*Stand/.test(raw);
+  const tblM=raw.match(/TBL#(\d+)/); h.tableNum=tblM?parseInt(tblM[1]):null;
+  const rankM=raw.match(/:\s*Ranking\s+(\d+)/); h.playersRemaining=rankM?parseInt(rankM[1]):null;
+
+  // Hero stack
+  const hsM=raw.match(/Seat\s+\d+:\s+\S+\s*\[ME\]\s*\(([\d,]+)\s+in chips\)/);
+  h.heroStack=hsM?parseInt(hsM[1].replace(/,/g,'')):null;
+
+  // Badge detection
+  const c1=h.holeCards[0]||'', c2=h.holeCards[1]||'';
+  const r1=c1.slice(0,-1), r2=c2.slice(0,-1), s1=c1.slice(-1), s2=c2.slice(-1);
+  const rv1=RANKS.indexOf(r1), rv2=RANKS.indexOf(r2);
+  h.isPremium=(r1===r2&&rv1>=10)||(new Set(['AK','KA','AQ','QA']).has(r1+r2));
+  h.isPocketPair=r1===r2&&h.holeCards.length===2;
+  h.isSuited=s1===s2&&s1!=='';
+
+  let raiseCount=0, heroBet=false;
+  h.is3Bet=false; h.is4Bet=false; h.isColdCall=false;
+  for (const a of h.streets.preflop) {
+    if (a.action==='raise'||a.action==='re-raises') {
+      if (a.isHero) { if (raiseCount===1) h.is3Bet=true; if (raiseCount>=2) h.is4Bet=true; heroBet=true; }
+      raiseCount++;
+    }
+    if (a.action==='call'&&a.isHero&&raiseCount>=1&&!heroBet) h.isColdCall=true;
+  }
+
+  h.heroAllIn=[...h.streets.preflop,...h.streets.flop,...h.streets.turn,...h.streets.river].some(a=>a.isHero&&a.action==='all-in')||/\[ME\].*All-in/i.test(raw);
+  h.sawFlop=h.board.flop.length>0&&(h.streets.flop.some(a=>a.isHero)||h.streets.preflop.some(a=>a.isHero&&(a.action==='check'||a.action==='call')));
+  h.wentToShowdown=/\[ME\].*Showdown/i.test(raw);
+  h.wonWithoutShowdown=!!(h.winAmount&&h.winner===h.heroPos&&!h.wentToShowdown);
+  h.potBB=h.pot&&h.bigBlind?Math.round(parseInt(h.pot)/h.bigBlind):0;
+  h.isShortStack=!!(h.heroStack&&h.bigBlind&&(h.heroStack/h.bigBlind)<20);
+  const sdM=raw.match(/\[ME\].*Showdown.*\(([^)]+)\)/i); h.heroHandName=sdM?sdM[1]:'';
+  const monsterList=['straight','flush','full house','four of a kind','straight flush','royal flush'];
+  h.isMonster=monsterList.some(m=>h.heroHandName.toLowerCase().includes(m));
+  h.isCooler=h.wentToShowdown&&!h.isMonster&&!h.winAmount&&h.isPremium;
+
+  // Detect check-raise
+  // Fold preflop detection
+  const heroActedPF = h.streets.preflop.filter(a => a.isHero);
+  h.foldedPre = heroActedPF.length > 0 && heroActedPF.every(a => a.action === 'fold');
+
+  // Extra navigation badges
+  // Saw showdown as aggressor (bet/raised last street and went to showdown)
+  const allStreets = [...h.streets.flop,...h.streets.turn,...h.streets.river];
+  const heroWasAggressor = allStreets.some(a=>a.isHero&&(a.action==='bet'||a.action==='raise'||a.action==='all-in'));
+  h.aggressorShowdown = h.wentToShowdown && heroWasAggressor;
+
+  // Multiway pot (3+ players saw flop)
+  h.isMultiway = h.board.flop.length>0 && h.streets.flop.length>=3;
+
+  // Hero limped preflop (called BB without raising)
+  h.isLimp = h.streets.preflop.some(a=>a.isHero&&a.action==='call'&&a.amount===h.bigBlind);
+
+  // Big blind defense (hero was BB and called/raised a raise)
+  h.isBBDefend = h.heroPos==='Big Blind' && h.streets.preflop.some(a=>a.isHero&&(a.action==='call'||a.action==='raise')&&!h.foldedPre);
+
+  // Squeeze play (hero 3bet after a raise and a call)
+  h.isSqueeze = false;
+  if (!h.is3Bet) {
+    let sawRaise=false, sawCall=false;
+    for (const a of h.streets.preflop) {
+      if (!a.isHero && a.action==='raise') sawRaise=true;
+      if (!a.isHero && a.action==='call' && sawRaise) sawCall=true;
+      if (a.isHero && (a.action==='raise'||a.action==='all-in') && sawRaise && sawCall) { h.isSqueeze=true; break; }
+    }
+  }
+
+  // Walked (everyone folded to BB and BB wins without acting)
+  h.isWalk = h.heroPos==='Big Blind' && h.wonWithoutShowdown &&
+    !h.streets.preflop.some(a=>a.isHero);
+
+  h.isCheckRaise=false;
+  for (const st of ['flop','turn','river']) {
+    const acts=h.streets[st]; let heroChecked=false;
+    for (const a of acts) {
+      if (a.isHero&&a.action==='check') heroChecked=true;
+      if (a.isHero&&(a.action==='raise'||a.action==='bet')&&heroChecked) { h.isCheckRaise=true; break; }
+    }
+  }
+
+  // Detect c-bet (hero raised PF and bet flop)
+  const heroRaisedPF=h.streets.preflop.some(a=>a.isHero&&(a.action==='raise'||a.action==='all-in'));
+  const heroBetFlop=h.streets.flop.some(a=>a.isHero&&(a.action==='bet'||a.action==='raise'));
+  h.isCbet=heroRaisedPF&&heroBetFlop;
+
+  // Donk bet detection (hero bet flop but didn't raise PF)
+  h.isDonkBet=!heroRaisedPF&&heroBetFlop;
+
+  // Double up detection
+  h.isDoubleUp=false;
+  if (h.heroAllIn&&h.winAmount&&h.heroStack) {
+    const won=parseInt(h.winAmount);
+    if (won>=h.heroStack*0.8) h.isDoubleUp=true;
+  }
+
+  // Bounty (someone else got Stand)
+  h.hasBounty=/:\s*Stand/.test(raw)&&!h.busted;
+
+  // Button detection
+  h.isOnButton=h.heroPos==='Dealer';
+
+  // Overbet detection
+  if (h.pot) {
+    const potAmt=parseInt(h.pot);
+    const allActs=[...h.streets.flop,...h.streets.turn,...h.streets.river];
+    h.isOverbet=allActs.some(a=>a.isHero&&(a.action==='bet'||a.action==='raise')&&a.amount>potAmt*1.1);
+  }
+
+  // Flopped set
+  h.floppedSet=false;
+  if (h.isPocketPair&&h.board.flop.length) {
+    const flopRanks=h.board.flop.map(c=>c.slice(0,-1));
+    if (flopRanks.includes(r1)) h.floppedSet=true;
+  }
+
+  // Flopped hand detections
+  h.floppedOESD = false;
+  h.floppedGutshot = false;
+  h.floppedFlushDraw = false;
+  h.floppedTrips = false;
+  h.floppedTwoPair = false;
+
+  if (h.holeCards.length === 2 && h.board.flop.length === 3) {
+    const allFive = [...h.holeCards, ...h.board.flop];
+    const flopRanks = allFive.map(c => RANKS.indexOf(c.slice(0,-1)));
+    const flopSuits = allFive.map(c => c.slice(-1).toLowerCase());
+
+    // Flush draw: 4 cards of same suit
+    const suitCount = {};
+    flopSuits.forEach(s => suitCount[s] = (suitCount[s]||0)+1);
+    if (Object.values(suitCount).some(v => v === 4)) h.floppedFlushDraw = true;
+
+    // Straight draws using unique ranks
+    const uniqueRanks = [...new Set(flopRanks)].sort((a,b) => a-b);
+    // OESD: 4 consecutive ranks
+    for (let i = 0; i <= uniqueRanks.length - 4; i++) {
+      const window = uniqueRanks.slice(i, i+4);
+      if (window[3] - window[0] === 3) { h.floppedOESD = true; break; }
+    }
+    // Gutshot: 4 ranks spanning 4 with one gap
+    if (!h.floppedOESD) {
+      for (let i = 0; i <= uniqueRanks.length - 4; i++) {
+        const window = uniqueRanks.slice(i, i+4);
+        if (window[3] - window[0] === 4) { h.floppedGutshot = true; break; }
+      }
+    }
+
+    // Trips: 3 cards same rank
+    const rankCount = {};
+    flopRanks.forEach(r => rankCount[r] = (rankCount[r]||0)+1);
+    if (Object.values(rankCount).some(v => v >= 3)) h.floppedTrips = true;
+
+    // Two pair: 2 different pairs (from hero cards + board)
+    const pairs = Object.values(rankCount).filter(v => v >= 2);
+    if (pairs.length >= 2) h.floppedTwoPair = true;
+  }
+
+  // SPR
+  h.spr=null;
+  if (h.pot&&h.heroStack) {
+    const potStart=h.bigBlind*3; // approx preflop pot
+    h.spr=Math.round(h.heroStack/Math.max(1,potStart)*10)/10;
+  }
+
+  return h;
+}
+
+// ─── RENDER ─────────────────────────────────────────────────────────────────────
+function suit(c) { return c?c.slice(-1).toLowerCase():''; }
+function smallCard(c) { return '<span class="card-chip '+suit(c)+'">'+c+'</span>'; }
+function bbStr(amt,bb) { if(!amt||!bb) return ''; return '<span class="action-bb">('+parseFloat((amt/bb).toFixed(1))+'bb)</span>'; }
+function actClass(a) {
+  if (a.includes('fold')) return 'action-fold';
+  if (a.includes('check')) return 'action-check';
+  if (a.includes('call')) return 'action-call';
+  if (a.includes('bet')) return 'action-bet';
+  if (a.includes('raise')) return 'action-raise';
+  if (a.includes('all')) return 'action-allin';
+  return 'action-check';
+}
+
+function mkBadge(txt,bg,color,border) {
+  return '<span class="badge" style="background:'+bg+';color:'+color+';border:1px solid '+border+';font-size:11px;padding:4px 9px;font-weight:600;letter-spacing:0.5px;">'+txt+'</span>';
+}
+
+function renderActions(actions, bb, allHoleCards, stacks) {
+  if (!actions||!actions.length) return '';
+  return '<div class="actions-list">'+actions.map(a=>{
+    const lbl=a.action==='all-in'?'ALL IN':a.action.charAt(0).toUpperCase()+a.action.slice(1);
+    const pc=(allHoleCards&&allHoleCards[a.player])||[];
+    const cardsHtml=pc.length?' '+pc.map(c=>'<span class="card-chip '+suit(c)+'" style="font-size:11px;padding:2px 6px;">'+c+'</span>').join(''):'';
+    const stack=stacks&&stacks[a.player];
+    const stackHtml=stack?'<span class="action-bb" style="margin-left:4px;">('+Math.round(stack/bb)+'bb)</span>':'';
+    return '<div class="action-line">'+
+      '<span class="action-player '+(a.isHero?'hero':'')+'" >'+a.player+'</span>'+
+      stackHtml+cardsHtml+
+      '<span class="action-type '+actClass(a.action)+'">'+lbl+'</span>'+
+      (a.amount?'<span class="action-amount">'+a.amount.toLocaleString()+'</span>'+bbStr(a.amount,bb):'')+'</div>';
+  }).join('')+'</div>';
+}
+
+function renderEquityPanel(heroCards, villainCardsList, board, bb, potSize) {
+  if (!heroCards||heroCards.length<2) return '';
+  const villains=villainCardsList.filter(v=>v&&v.length===2);
+  if (!villains.length) return '';
+
+  const equity=calcEquity(heroCards, villains, board, 600);
+  const eqClass=equity>=55?'good':equity>=40?'ok':'bad';
+  const barColor=equity>=55?'#4dff91':equity>=40?'#ffa500':'#ff4d4d';
+  const handName=board.length>=3?handRankName(evaluateHand([...heroCards,...board])):'';
+
+  let html='<div class="equity-panel">';
+  html+='<div class="equity-row"><span class="equity-label">equity</span><div class="equity-bar-wrap"><div class="equity-bar" style="width:'+equity+'%;background:'+barColor+';"></div></div><span class="equity-val '+eqClass+'">'+equity+'%</span></div>';
+  if (handName) html+='<div class="equity-row"><span class="equity-label">made hand</span><span style="font-family:var(--mono);font-size:12px;color:var(--accent);">'+handName+'</span></div>';
+  html+='</div>';
+  return html;
+}
+
+function renderPotOddsPanel(callAmount, potBefore, equity) {
+  if (!callAmount||callAmount<=0) return '';
+  const totalPot=potBefore+callAmount;
+  const potOdds=Math.round(callAmount/totalPot*100);
+  const ev=Math.round((equity/100*totalPot)-(callAmount));
+  let verdict, vClass;
+  if (equity>potOdds+5) { verdict='CALL — PROFITABLE (+EV)'; vClass='verdict-call'; }
+  else if (equity<potOdds-5) { verdict='FOLD — LOSING (-EV)'; vClass='verdict-fold'; }
+  else { verdict='CLOSE — MARGINAL'; vClass='verdict-close'; }
+  const betPct=Math.round(callAmount/potBefore*100);
+
+  return '<div class="odds-panel">'+
+    '<div class="odds-item"><span class="odds-label">pot odds needed</span><span class="odds-value" style="color:#ffa500;">'+potOdds+'%</span></div>'+
+    '<div class="odds-item"><span class="odds-label">your equity</span><span class="odds-value" style="color:'+(equity>=potOdds?'#4dff91':'#ff4d4d')+';">'+equity+'%</span></div>'+
+    '<div class="odds-item"><span class="odds-label">call amount</span><span class="odds-value">'+callAmount.toLocaleString()+' ('+betPct+'% pot)</span></div>'+
+    '<div class="odds-item"><span class="odds-label">EV</span><span class="odds-value" style="color:'+(ev>=0?'#4dff91':'#ff4d4d')+'">'+(ev>=0?'+':'')+ev.toLocaleString()+'</span></div>'+
+    '<span class="odds-verdict '+vClass+'">'+verdict+'</span>'+
+    '</div>';
+}
+
+function renderDrawPanel(draws) {
+  if (!draws||!draws.length) return '';
+  return '<div class="draw-panel">'+draws.map(d=>
+    '<div class="draw-item">'+d.type+' — <span>'+d.outs+' outs</span> — <span>~'+d.pct+'%</span> to hit</div>'
+  ).join('')+'</div>';
+}
+
+function renderHand() {
+  const h=hands[currentIndex]; if (!h) return;
+  const bb=h.bigBlind;
+
+  document.getElementById('handProgress').textContent='hand '+(currentIndex+1)+' of '+hands.length;
+  document.getElementById('prevBtn').disabled=currentIndex===0;
+  document.getElementById('nextBtn').disabled=currentIndex===hands.length-1;
+
+  const hasFlop=h.board.flop.length>0, hasTurn=h.board.turn.length>0, hasRiver=h.board.river.length>0;
+  const isWinner=h.winner&&h.winner===h.heroPos;
+
+  // All villain cards
+  const villainCards=Object.entries(h.allHoleCards).filter(([p])=>p!==h.heroPos).map(([,c])=>c);
+
+  // BADGES
+  const bustedBadge=h.busted?mkBadge('💀 HERO BUSTED','rgba(255,77,77,0.15)','#ff4d4d','rgba(255,77,77,0.4)'):'';
+  const resultBadge=h.winAmount?(isWinner?mkBadge('✅ WON '+parseInt(h.winAmount).toLocaleString(),'rgba(77,255,145,0.1)','#4dff91','rgba(77,255,145,0.3)'):mkBadge('❌ LOST','rgba(255,77,77,0.1)','#ff4d4d','rgba(255,77,77,0.3)')):'';
+  const premiumBadge=h.isPremium?mkBadge('⭐ PREMIUM','rgba(255,215,0,0.1)','#FFD700','rgba(255,215,0,0.3)'):'';
+  const monsterBadge=h.isMonster?mkBadge('🔥 MONSTER','rgba(255,100,0,0.15)','#ff6400','rgba(255,100,0,0.4)'):'';
+  const coolerBadge=h.isCooler?mkBadge('😤 COOLER','rgba(180,100,255,0.15)','#b464ff','rgba(180,100,255,0.4)'):'';
+  const setPairBadge=h.isPocketPair&&!h.isPremium?mkBadge('🎯 SET MINE','rgba(77,166,255,0.1)','#4da6ff','rgba(77,166,255,0.3)'):'';
+  const floppedSetBadge=h.floppedSet?mkBadge('💥 FLOPPED SET','rgba(255,165,0,0.2)','#ffa500','rgba(255,165,0,0.4)'):'';
+  const floppedOESDbadge=h.floppedOESD?mkBadge('↕ OESD DRAW','rgba(77,166,255,0.12)','#4da6ff','rgba(77,166,255,0.35)'):'';
+  const floppedGutshotBadge=h.floppedGutshot?mkBadge('↕ GUTSHOT','rgba(77,166,255,0.08)','#4da6ff','rgba(77,166,255,0.2)'):'';
+  const floppedFDbadge=h.floppedFlushDraw?mkBadge('♦ FLUSH DRAW','rgba(77,255,145,0.1)','#4dff91','rgba(77,255,145,0.3)'):'';
+  const floppedTripsB=h.floppedTrips&&!h.floppedSet?mkBadge('🎰 FLOPPED TRIPS','rgba(255,165,0,0.15)','#ffa500','rgba(255,165,0,0.35)'):'';
+  const floppedTwoPairB=h.floppedTwoPair&&!h.floppedTrips&&!h.floppedSet?mkBadge('FLOPPED 2PR','rgba(200,241,53,0.08)','#c8f135','rgba(200,241,53,0.2)'):'';
+  const suitedBadge=h.isSuited&&!h.isPremium?mkBadge('SUITED','rgba(77,255,145,0.06)','#4dff91','rgba(77,255,145,0.15)'):'';
+  const threeBetBadge=h.is3Bet?mkBadge('3-BET','rgba(200,241,53,0.1)','#c8f135','rgba(200,241,53,0.3)'):'';
+  const fourBetBadge=h.is4Bet?mkBadge('4-BET','rgba(255,165,0,0.15)','#ffa500','rgba(255,165,0,0.4)'):'';
+  const allInBadge=h.heroAllIn?mkBadge('⚡ ALL IN','rgba(255,77,77,0.15)','#ff4d4d','rgba(255,77,77,0.3)'):'';
+  const coldCallBadge=h.isColdCall?mkBadge('COLD CALL','rgba(77,166,255,0.1)','#4da6ff','rgba(77,166,255,0.3)'):'';
+  const foldPreBadge=h.foldedPre?mkBadge('FOLD PRE','rgba(100,100,100,0.2)','#888','rgba(100,100,100,0.35)'):'';
+  const cbetBadge=h.isCbet?mkBadge('C-BET','rgba(200,241,53,0.08)','#c8f135','rgba(200,241,53,0.2)'):'';
+  const donkBadge=h.isDonkBet?mkBadge('DONK BET','rgba(255,100,0,0.1)','#ff6400','rgba(255,100,0,0.3)'):'';
+  const checkRaiseBadge=h.isCheckRaise?mkBadge('CHECK RAISE','rgba(200,241,53,0.12)','#c8f135','rgba(200,241,53,0.35)'):'';
+  const overbetBadge=h.isOverbet?mkBadge('OVERBET','rgba(255,77,77,0.1)','#ff4d4d','rgba(255,77,77,0.3)'):'';
+  const doubleUpBadge=h.isDoubleUp?mkBadge('💰 DOUBLE UP','rgba(77,255,145,0.15)','#4dff91','rgba(77,255,145,0.4)'):'';
+  const bountyBadge=h.hasBounty?mkBadge('🎯 BOUNTY','rgba(255,215,0,0.12)','#FFD700','rgba(255,215,0,0.3)'):'';
+  const buttonBadge=h.isOnButton?mkBadge('🔘 BUTTON','rgba(77,166,255,0.08)','#4da6ff','rgba(77,166,255,0.2)'):'';
+  let potSizeBadge='';
+  if (h.potBB>=50) potSizeBadge=mkBadge('🚀 MASSIVE POT','rgba(255,77,77,0.1)','#ff4d4d','rgba(255,77,77,0.3)');
+  else if (h.potBB>=20) potSizeBadge=mkBadge('BIG POT','rgba(255,165,0,0.1)','#ffa500','rgba(255,165,0,0.3)');
+  else if (h.potBB<=5&&h.potBB>0) potSizeBadge=mkBadge('SMALL BALL','rgba(100,100,100,0.2)','#888','rgba(100,100,100,0.3)');
+  const sawFlopBadge=h.sawFlop?mkBadge('SAW FLOP','rgba(77,166,255,0.08)','#4da6ff','rgba(77,166,255,0.2)'):'';
+  const showdownBadge=h.wentToShowdown?mkBadge('SHOWDOWN','rgba(180,100,255,0.1)','#b464ff','rgba(180,100,255,0.3)'):'';
+  const wonNoShowBadge=h.wonWithoutShowdown?mkBadge('WON NO SHOW','rgba(77,255,145,0.08)','#4dff91','rgba(77,255,145,0.2)'):'';
+  const itmBadge=h.isITM?mkBadge('💵 IN THE MONEY $'+h.itmCash,'rgba(255,215,0,0.25)','#FFD700','rgba(255,215,0,0.6)'):'';
+  const multiwayBadge=h.isMultiway?mkBadge('MULTIWAY','rgba(180,100,255,0.1)','#b464ff','rgba(180,100,255,0.3)'):'';
+  const limpBadge=h.isLimp?mkBadge('LIMP','rgba(100,100,100,0.2)','#888','rgba(100,100,100,0.3)'):'';
+  const bbDefendBadge=h.isBBDefend?mkBadge('BB DEFEND','rgba(77,166,255,0.1)','#4da6ff','rgba(77,166,255,0.3)'):'';
+  const squeezeBadge=h.isSqueeze?mkBadge('🗜 SQUEEZE','rgba(200,241,53,0.15)','#c8f135','rgba(200,241,53,0.4)'):'';
+  const walkBadge=h.isWalk?mkBadge('🚶 WALK','rgba(77,255,145,0.08)','#4dff91','rgba(77,255,145,0.2)'):'';
+  const aggrShowBadge=h.aggressorShowdown?mkBadge('AGGRESSOR SD','rgba(255,165,0,0.1)','#ffa500','rgba(255,165,0,0.3)'):'';
+  const shortStackBadge=h.isShortStack?mkBadge('⚠️ SHORT STACK','rgba(255,77,77,0.1)','#ff4d4d','rgba(255,77,77,0.25)'):'';
+  let tourneyBadge='';
+  const pr=h.playersRemaining;
+  if (pr!==null) {
+    if (pr===10) tourneyBadge=mkBadge('🫧 FT BUBBLE','rgba(255,165,0,0.15)','#ffa500','rgba(255,165,0,0.4)');
+    else if (pr===17) tourneyBadge=mkBadge('💰 PAY JUMP','rgba(200,241,53,0.1)','#c8f135','rgba(200,241,53,0.3)');
+    else if (pr<=3) tourneyBadge=mkBadge('🏆 FINAL 3','rgba(255,215,0,0.2)','#FFD700','rgba(255,215,0,0.5)');
+    else if (pr<=9) tourneyBadge=mkBadge('🎯 FINAL TABLE','rgba(255,215,0,0.15)','#FFD700','rgba(255,215,0,0.4)');
+    else if (pr<=18) tourneyBadge=mkBadge('FINAL 2 TABLES','rgba(200,241,53,0.08)','#c8f135','rgba(200,241,53,0.2)');
+    else if (pr<=27) tourneyBadge=mkBadge('FINAL 3 TABLES','rgba(77,166,255,0.08)','#4da6ff','rgba(77,166,255,0.2)');
+  }
+
+  // SEAT LIST
+  const posOrder=['UTG','UTG+1','UTG+2','UTG+3','UTG+4','UTG+5','UTG+6','UTG+7','UTG+8','Dealer','Small Blind','Big Blind'];
+  const posLabels={'UTG+3':'UTG+3 (LJ)','UTG+4':'UTG+4 (HJ)','UTG+5':'UTG+5 (CO)'};
+  const sorted=[...h.players].sort((a,b)=>{
+    const ai=posOrder.findIndex(p=>a.name.startsWith(p)||a.name===p);
+    const bi=posOrder.findIndex(p=>b.name.startsWith(p)||b.name===p);
+    return (ai===-1?99:ai)-(bi===-1?99:bi);
+  });
+  const seatList=sorted.map(p=>{
+    const pc=(h.allHoleCards&&h.allHoleCards[p.name])||[];
+    const cards=pc.length?' '+pc.map(c=>'<span class="card-chip '+suit(c)+'" style="font-size:12px;padding:3px 7px;">'+c+'</span>').join(''):'';
+    const sbb=p.stack?'<span class="action-bb" style="margin-left:6px;">('+Math.round(p.stack/bb)+'bb)</span>':'';
+    return '<div class="action-line" style="padding:4px 12px;">'+
+      '<span class="action-player '+(p.isHero?'hero':'')+'" >'+p.name+'</span>'+sbb+cards+
+      (p.isHero?'<span class="badge badge-muted" style="font-size:10px;padding:2px 6px;margin-left:4px;">you</span>':'')+
+      '</div>';
+  }).join('');
+
+  // STREETS WITH EQUITY
+  let streets='';
+  const preflopEquity=h.holeCards.length&&villainCards.length?calcEquity(h.holeCards,villainCards,[],400):null;
+
+  streets+='<div class="street">'+
+    '<div class="street-header"><span class="street-label">preflop</span>'+
+    (preflopEquity!==null?'<span class="badge badge-muted" style="font-size:11px;">equity '+preflopEquity+'%</span>':'')+'</div>'+
+    '<div class="actions-list" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);">'+seatList+'</div>'+
+    (renderActions(h.streets.preflop,bb,h.allHoleCards,h.stacks)||'<div style="color:var(--muted);font-size:13px;padding:4px 12px;">no actions</div>')+
+    '</div>';
+
+  if (hasFlop) {
+    const board=[...h.board.flop];
+    const flopEq=h.holeCards.length&&villainCards.length?calcEquity(h.holeCards,villainCards,board,400):null;
+    const draws=h.holeCards.length?detectDraws(h.holeCards,board):[];
+    // Find last villain bet on flop facing hero call
+    const flopActions=h.streets.flop;
+    let heroCallAmt=0, potBeforeCall=h.pot?parseInt(h.pot):0;
+    for (let i=0;i<flopActions.length;i++) {
+      const a=flopActions[i];
+      if (!a.isHero&&(a.action==='bet'||a.action==='raise')&&flopActions.slice(i+1).some(b=>b.isHero&&b.action==='call')) {
+        heroCallAmt=a.amount;
+      }
+    }
+    streets+='<div class="street">'+
+      '<div class="street-header"><span class="street-label">flop</span><div class="board-cards">'+h.board.flop.map(smallCard).join('')+'</div>'+
+      (flopEq!==null?'<span class="badge badge-muted" style="font-size:11px;">equity '+flopEq+'%</span>':'')+'</div>'+
+      renderEquityPanel(h.holeCards,villainCards,board,bb,potBeforeCall)+
+      renderDrawPanel(draws)+
+      (heroCallAmt&&flopEq?renderPotOddsPanel(heroCallAmt,potBeforeCall,flopEq):'')+
+      (renderActions(flopActions,bb,h.allHoleCards,h.stacks)||'<div style="color:var(--muted);font-size:13px;padding:4px 12px;">checked around</div>')+
+      '</div>';
+  }
+
+  if (hasTurn) {
+    const board=[...h.board.flop,...h.board.turn];
+    const turnEq=h.holeCards.length&&villainCards.length?calcEquity(h.holeCards,villainCards,board,400):null;
+    const draws=h.holeCards.length?detectDraws(h.holeCards,board):[];
+    streets+='<div class="street">'+
+      '<div class="street-header"><span class="street-label">turn</span><div class="board-cards">'+
+      h.board.flop.map(smallCard).join('')+
+      '<span style="color:var(--muted);margin:0 4px;font-family:var(--mono);font-size:12px;">+</span>'+
+      h.board.turn.map(smallCard).join('')+'</div>'+
+      (turnEq!==null?'<span class="badge badge-muted" style="font-size:11px;">equity '+turnEq+'%</span>':'')+'</div>'+
+      renderEquityPanel(h.holeCards,villainCards,board,bb,0)+
+      renderDrawPanel(draws)+
+      (renderActions(h.streets.turn,bb,h.allHoleCards,h.stacks)||'<div style="color:var(--muted);font-size:13px;padding:4px 12px;">checked around</div>')+
+      '</div>';
+  }
+
+  if (hasRiver) {
+    const board=[...h.board.flop,...h.board.turn,...h.board.river];
+    const riverEq=h.holeCards.length&&villainCards.length?calcEquity(h.holeCards,villainCards,board,200):null;
+    streets+='<div class="street">'+
+      '<div class="street-header"><span class="street-label">river</span><div class="board-cards">'+
+      h.board.flop.map(smallCard).join('')+
+      '<span style="color:var(--muted);margin:0 4px;font-family:var(--mono);font-size:12px;">+</span>'+
+      h.board.turn.map(smallCard).join('')+
+      '<span style="color:var(--muted);margin:0 4px;font-family:var(--mono);font-size:12px;">+</span>'+
+      h.board.river.map(smallCard).join('')+'</div>'+
+      (riverEq!==null?'<span class="badge badge-muted" style="font-size:11px;">equity '+riverEq+'%</span>':'')+'</div>'+
+      renderEquityPanel(h.holeCards,villainCards,board,bb,0)+
+      (renderActions(h.streets.river,bb,h.allHoleCards,h.stacks)||'<div style="color:var(--muted);font-size:13px;padding:4px 12px;">checked around</div>')+
+      '</div>';
+  }
+
+  const summary=h.winner?'<div class="hand-summary">'+
+    '<div class="summary-item"><span class="summary-label">winner</span><span class="summary-value">'+h.winner+'</span></div>'+
+    (h.winAmount?'<div class="summary-item"><span class="summary-label">pot won</span><span class="summary-value green">'+parseInt(h.winAmount).toLocaleString()+' ('+Math.round(parseInt(h.winAmount)/bb)+'bb)</span></div>':'') +
+    (h.pot?'<div class="summary-item"><span class="summary-label">total pot</span><span class="summary-value">'+parseInt(h.pot).toLocaleString()+'</span></div>':'')+
+    '<div class="summary-item"><span class="summary-label">blinds</span><span class="summary-value">'+h.smallBlind+'/'+h.bigBlind+'</span></div>'+
+    (h.playersRemaining?'<div class="summary-item"><span class="summary-label">players left</span><span class="summary-value">'+h.playersRemaining+'</span></div>':'')+
+    '</div>':'';
+
+  // Donate banner (shows on interesting hands)
+  const showDonate=h.isMonster||h.isDoubleUp||h.busted||h.is4Bet||h.floppedSet;
+  const donateBanner=showDonate?'<div class="donate-banner"><div class="donate-text">Built by <strong>The Mantis</strong> — if this tool helps your game, support the creator 🃏</div><button class="donate-btn" onclick="window.open(\'https://ko-fi.com/pokerhandbook\',\'_blank\')">☕ Buy JamesC a Coffee</button></div>':'';
+
+  document.getElementById('handDisplay').innerHTML=
+    '<div class="hand-card">'+
+      '<div class="hand-header"><div>'+
+        '<div class="hand-title">Hand #'+h.id+'</div>'+
+        '<div class="hand-meta">'+h.date+' · '+h.players.length+' players · '+h.heroPos+
+          (h.level?' · Level '+h.level+' '+h.smallBlind+'/'+h.bigBlind:'')+
+          (h.pot?' · pot '+parseInt(h.pot).toLocaleString()+' ('+Math.round(parseInt(h.pot)/bb)+'bb)':'')+
+          (h.playersRemaining?' · '+h.playersRemaining+' remain':'')+
+        '</div></div>'+
+        '<div class="hand-badges">'+
+          resultBadge+bustedBadge+doubleUpBadge+foldPreBadge+
+          premiumBadge+monsterBadge+coolerBadge+setPairBadge+floppedSetBadge+floppedTripsB+floppedTwoPairB+floppedOESDbadge+floppedGutshotBadge+floppedFDbadge+suitedBadge+
+          threeBetBadge+fourBetBadge+allInBadge+coldCallBadge+cbetBadge+donkBadge+checkRaiseBadge+overbetBadge+
+          potSizeBadge+sawFlopBadge+showdownBadge+wonNoShowBadge+
+          itmBadge+bountyBadge+buttonBadge+shortStackBadge+tourneyBadge+multiwayBadge+limpBadge+bbDefendBadge+squeezeBadge+walkBadge+aggrShowBadge+
+        '</div></div>'+
+      donateBanner+
+      '<div class="streets">'+streets+'</div>'+
+      summary+
+      '<div class="raw-toggle"><button class="raw-btn" onclick="toggleRaw(this)">▶ show raw hand history</button><pre class="raw-text">'+h.raw.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</pre></div>'+
+    '</div>';
+}
+
+function prevHand() { if(currentIndex>0){currentIndex--;renderHand();window.scrollTo(0,0);} }
+function nextHand() { if(currentIndex<hands.length-1){currentIndex++;renderHand();window.scrollTo(0,0);} }
+function toggleRaw(btn) { const pre=btn.nextElementSibling; btn.textContent=pre.classList.toggle('visible')?'▼ hide raw hand history':'▶ show raw hand history'; }
+function resetFile() { hands=[];currentIndex=0;document.getElementById('uploadSection').style.display='block';document.getElementById('browserSection').style.display='none';document.getElementById('fileInput').value='';document.getElementById('handCounter').textContent=''; }
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')prevHand();if(e.key==='ArrowRight')nextHand();});
+</script>
+</body>
+</html>
